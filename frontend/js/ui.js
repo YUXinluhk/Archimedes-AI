@@ -207,21 +207,6 @@ export function updateStepVisualization(currentStep) {
     }
 }
 
-export function renderHistory() {
-    const historyList = document.getElementById('history-list');
-    historyList.innerHTML = '';
-    state.sessions.forEach(session => {
-        const sessionDiv = document.createElement('div');
-        sessionDiv.className = 'history-item';
-        if (session.id === state.activeSessionId) {
-            sessionDiv.classList.add('active');
-        }
-        sessionDiv.textContent = session.name;
-        sessionDiv.dataset.sessionId = session.id;
-        historyList.appendChild(sessionDiv);
-    });
-}
-
 export function renderKnowledgeFiles() {
     const fileList = document.getElementById('knowledge-file-list');
     fileList.innerHTML = '';
@@ -253,41 +238,119 @@ export function addCopyButtonsToCodeBlocks(container) {
     });
 }
 
+export function activateTab(tabButton) {
+    if (!tabButton) return;
+
+    // Deactivate all tabs and panels first
+    document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
+
+    // Activate the clicked tab and its corresponding panel
+    tabButton.classList.add('active');
+    const targetPanelId = tabButton.dataset.tabTarget;
+    const targetPanel = document.querySelector(targetPanelId);
+    if (targetPanel) {
+        targetPanel.classList.add('active');
+    }
+}
+
 export function displayStepResult(step, result) {
-    const resultsContainer = document.getElementById('results-container');
-    const resultDiv = document.createElement('div');
-    resultDiv.className = 'result-section';
-    resultDiv.id = `result-${step}`;
+    const tabList = document.getElementById('tab-list');
+    const contentContainer = document.getElementById('tab-content-container');
+    
+    // --- Check if tab already exists, if so, remove it to redraw ---
+    const existingTab = document.querySelector(`[data-tab-target="#panel-${step}"]`);
+    if (existingTab) existingTab.remove();
+    const existingPanel = document.getElementById(`panel-${step}`);
+    if (existingPanel) existingPanel.remove();
+
+    // --- Create Tab Button ---
+    const tabButton = document.createElement('li');
+    tabButton.className = 'tab-button';
+    tabButton.dataset.tabTarget = `#panel-${step}`;
+    const stepTitles = {
+        'step-model': '1. Model',
+        'step-generate-script': '2. Script',
+        'step-execute': '3. Execute',
+        'step-synthesize': '4. Synthesize'
+    };
+    tabButton.textContent = stepTitles[step] || 'Result';
+    tabList.appendChild(tabButton);
+
+    // --- Create Tab Panel ---
+    const tabPanel = document.createElement('div');
+    tabPanel.className = 'tab-panel';
+    tabPanel.id = `panel-${step}`;
 
     let contentHtml = '';
-    if (result.computational_result) {
-         if (typeof result.computational_result === 'object') {
-            contentHtml += `<div class="result-part"><h4>Computational Result:</h4><pre><code>${JSON.stringify(result.computational_result, null, 2)}</code></pre></div>`;
-        } else {
-            contentHtml += `<div class="result-part"><h4>Computational Result:</h4><div class="result-content-editable">${result.computational_result}</div></div>`;
+    // ... (rest of the rendering logic is the same as our robust version)
+    if (!result) {
+        console.error("displayStepResult called with null or undefined result for step:", step);
+        return;
+    }
+    const computationalResult = result.computational_result;
+    const aiReview = result.ai_review;
+    const synthesisReport = result.synthesis_report;
+
+    if (step === 'step-generate-script') {
+        if (typeof computationalResult === 'string') {
+            const codeMatch = computationalResult.match(/```(?:python\n)?[\s\S]*?```/);
+            const code = (codeMatch && codeMatch[1]) ? codeMatch[1].trim() : computationalResult;
+            contentHtml += `<div class="result-part"><h4>Computational Result:</h4><pre><code class="language-python result-content-editable">${code}</code></pre></div>`;
+        } else if (computationalResult) {
+            contentHtml += `<div class="result-part"><h4>Computational Result:</h4><pre><code>${JSON.stringify(computationalResult, null, 2)}</code></pre></div>`;
+        }
+    } else if (step === 'step-execute') {
+        if (typeof computationalResult === 'object' && computationalResult !== null) {
+            contentHtml += `<h4>Computational Result:</h4>`;
+            if (computationalResult.output) {
+                contentHtml += `<div class="result-part"><h5>Output:</h5><pre><code>${computationalResult.output}</code></pre></div>`;
+            }
+            if (computationalResult.image) {
+                contentHtml += `<div class="result-part"><h5>Generated Plot:</h5><img src="data:image/png;base64,${computationalResult.image}" alt="Generated Plot" class="result-image"></div>`;
+            }
+        } else if (computationalResult) {
+             contentHtml += `<div class="result-part"><h4>Computational Result:</h4><pre><code>${String(computationalResult)}</code></pre></div>`;
+        }
+    } else if (synthesisReport) {
+        contentHtml += `<div class="result-part synthesis-report"><h4>Synthesis Report:</h4><div class="result-content">${markdownToHtml(synthesisReport)}</div></div>`;
+        // Also render the image if it exists in the synthesis response
+        if (result.image) {
+            contentHtml += `<div class="result-part"><h5>Generated Plot:</h5><img src="data:image/png;base64,${result.image}" alt="Generated Plot" class="result-image"></div>`;
+        }
+    } else {
+         if (computationalResult) {
+            contentHtml += `<div class="result-part"><h4>Computational Result:</h4><div class="result-content-editable">${markdownToHtml(String(computationalResult))}</div></div>`;
         }
     }
-    if (result.ai_review) {
-        contentHtml += `<div class="result-part ai-review"><h4>AI Review:</h4><div class="result-content">${result.ai_review}</div></div>`;
-    }
-    if (result.synthesis_report) {
-        contentHtml += `<div class="result-part synthesis-report"><h4>Synthesis Report:</h4><div class="result-content">${result.synthesis_report}</div></div>`;
+
+    // --- AI Review (Common to most steps) ---
+    if (aiReview) {
+        contentHtml += `<div class="result-part ai-review"><h4>AI Review:</h4><details><summary>View AI Review</summary><div class="result-content">${markdownToHtml(aiReview)}</div></details></div>`;
     }
 
+    // --- Citations (Common to most steps) ---
     if (result.citations && result.citations.length > 0) {
-        resultDiv.dataset.citations = JSON.stringify(result.citations);
+        tabPanel.dataset.citations = JSON.stringify(result.citations);
     }
 
-    resultDiv.innerHTML = contentHtml;
+    tabPanel.innerHTML = contentHtml;
+    addCopyButtonsToCodeBlocks(tabPanel);
 
-    addCopyButtonsToCodeBlocks(resultDiv);
-
+    // Add approval buttons if there is a next step
     const nextStep = state.workflow.getNextStep(step);
     if (nextStep) {
         const buttons = createApprovalButtons(step);
-        resultDiv.appendChild(buttons);
+        tabPanel.appendChild(buttons);
     }
+    
+    contentContainer.appendChild(tabPanel);
 
-    resultsContainer.appendChild(resultDiv);
-    resultDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // --- Activate the new tab ---
+    activateTab(tabButton);
+
+    // If Prism.js is available, highlight the new code blocks
+    if (window.Prism) {
+        Prism.highlightAllUnder(tabPanel);
+    }
 }

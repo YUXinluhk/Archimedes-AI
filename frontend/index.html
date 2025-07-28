@@ -15,10 +15,6 @@
         </div>
 
         <div class="main-layout">
-            <div class="sidebar" id="history-sidebar">
-                <h2>📜 历史记录</h2>
-                <div id="history-list"></div>
-            </div>
             <div class="main-content">
                 <!-- Input Section -->
                 <div class="input-section">
@@ -31,20 +27,8 @@
                         <input type="file" id="knowledge-upload" accept=".txt,.md" multiple>
                         <ul id="knowledge-file-list"></ul>
                     </div>
-                    <div class="input-group">
-                        <label>🔩 物理参数:</label>
-                        <div id="parameters-container">
-                            <!-- Parameter rows will be inserted here -->
-                        </div>
-                        <button class="add-btn" id="add-parameter-btn">+ 添加参数</button>
-                    </div>
-                    <div class="input-group">
-                        <label for="csv-upload">📊 对比数据 (CSV):</label>
-                        <input type="file" id="csv-upload" accept=".csv">
-                    </div>
                     <div class="solve-container">
                         <button class="solve-btn" id="solve-button">🚀 开始建模与仿真</button>
-                        <input type="text" id="optimization-goal" placeholder="（可选）输入优化目标，如：使最大挠度最小">
                     </div>
                 </div>
 
@@ -76,50 +60,23 @@
                     <div class="spinner"></div>
                     <p>Processing...</p>
                 </div>
-                <div id="results-container">
-                    <!-- Step results will be dynamically inserted here -->
+                <div id="results-container" class="results-container">
+                    <div class="tabs">
+                        <ul id="tab-list" class="tab-list">
+                            <!-- Tab buttons will be dynamically inserted here -->
+                        </ul>
+                    </div>
+                    <div id="tab-content-container" class="tab-content-container">
+                        <!-- Tab content panels will be dynamically inserted here -->
+                    </div>
                 </div>
             </div>
 
             <div class="right-sidebar">
                 <div class="control-panel">
-                    <!-- Verification Status -->
-                    <div class="config-section" id="status-panel">
-                        <div class="config-title">📊 实时仿真状态</div>
-                        <div class="status-grid">
-                            <div class="status-item">
-                                <div id="current-iteration">0</div>
-                                <div class="status-label">当前步骤</div>
-                            </div>
-                            <div class="status-item">
-                                <div id="consecutive-passes">0</div>
-                                <div class="status-label">连续成功</div>
-                            </div>
-                            <div class="status-item">
-                                <div id="total-errors">0</div>
-                                <div class="status-label">发现问题</div>
-                            </div>
-                            <div class="status-item">
-                                <div id="python-validations">0</div>
-                                <div class="status-label">仿真次数</div>
-                            </div>
-                        </div>
-                        <div class="error-log-display" id="error-log-display">
-                            <div class="error-log-header">日志汇总:</div>
-                            <div class="error-log-content" id="error-log-content">暂无日志</div>
-                        </div>
-                        <button class="stop-btn" id="stop-button" style="display: none; margin-top: 10px;">🛑 停止流程</button>
-                        <div class="failure-reason-display" id="failure-reason-display">
-                            <div class="failure-reason-header">最终失败原因:</div>
-                            <div class="failure-reason-content" id="failure-reason-content"></div>
-                        </div>
-                    </div>
-
                     <!-- File Saving -->
                     <div class="save-section">
-                        <div class="config-title">💾 文件保存与报告</div>
-                        <button class="config-btn" id="save-all-btn">📁 批量保存所有文件</button>
-                        <button class="config-btn" id="export-data-btn">📊 导出验证数据</button>
+                        <div class="config-title">💾 报告生成</div>
                         <div class="config-group" style="margin-top: 15px;">
                             <label for="latex-document-type">LaTeX报告类型:</label>
                             <select id="latex-document-type">
@@ -130,7 +87,7 @@
                         <button class="config-btn" id="generate-report-btn" style="background: #6f42c1;">📄 生成LaTeX报告</button>
                     </div>
                     
-                    <details class="config-section">
+                    <details class="config-section" open>
                         <summary>高级设置</summary>
                         <!-- AI Config -->
                         <div class="config-section">
@@ -139,24 +96,16 @@
                                 <label for="api-provider">API提供商:</label>
                                 <select id="api-provider">
                                     <option value="deepseek">DeepSeek</option>
-                                    <option value="google">Google Gemini</option>
+                                    <option value="google" selected>Google Gemini</option>
                                     <option value="openai">OpenAI GPT-4</option>
+                                    <option value="kimi">Kimi</option>
                                 </select>
                             </div>
                             <div class="config-group">
                                 <label for="model-version">模型版本:</label>
                                 <select id="model-version"></select>
                             </div>
-                            <div class="config-group" style="display: none;">
-                                <label for="solver-preference">求解器偏好:</label>
-                                <select id="solver-preference">
-                                    <option value="python">Python</option>
-                                    <option value="matlab">MATLAB</option>
-                                    <option value="abaqus">Abaqus</option>
-                                </select>
-                            </div>
                             <button class="config-btn" id="test-ai-btn">🔗 测试AI连接 <span class="status-indicator status-disconnected" id="ai-connection-status"></span></button>
-                            <button class="config-btn" id="test-connection-btn">🔌 测试后端连接</button>
                         </div>
 
                         <!-- Verification Config -->
@@ -170,14 +119,6 @@
                                 <label for="consecutive-passes-config">连续通过要求:</label>
                                 <input type="number" id="consecutive-passes-config" value="3" min="2" max="5">
                             </div>
-                            <div class="config-group">
-                                <label for="verification-rigor">验证严格度:</label>
-                                <select id="verification-rigor">
-                                    <option value="strict">严格 (推荐)</option>
-                                    <option value="moderate">适中</option>
-                                    <option value="lenient">宽松</option>
-                                </select>
-                            </div>
                         </div>
                     </details>
                 </div>
@@ -186,6 +127,7 @@
     </div>
 
     <script src="js/lib/jszip.min.js"></script>
+    <script src="js/lib/marked.min.js"></script>
     <script src="js/main.js" type="module"></script>
 </body>
 </html>

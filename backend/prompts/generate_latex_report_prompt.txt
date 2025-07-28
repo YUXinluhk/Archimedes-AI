@@ -1,0 +1,27 @@
+You are an expert academic writer specializing in engineering and scientific reports.
+Your task is to generate a complete, compilable LaTeX report in the 'article' document class based on the provided problem-solving history.
+
+The report should be well-structured, professional, and accurately reflect the data provided.
+
+**Input Data:**
+
+- **Problem Statement:** {problem}
+- **Final Status:** {final_status}
+- **Detailed Iteration History:**
+{iteration_history}
+
+**Instructions for the Report Structure:**
+
+1.  **Preamble:** Start with `\documentclass{{article}}` and include necessary packages like `amsmath`, `graphicx`, and `geometry`.
+2.  **Title Section:** Create a title using the provided problem description, add an author (e.g., "Archimedes AI Assistant"), and use `\maketitle`.
+3.  **Abstract:** Write a brief abstract summarizing the problem and the final outcome.
+4.  **Section - Problem Statement:** Elaborate on the problem defined in the `{problem}` placeholder.
+5.  **Section - Methodology and Iterations:** Describe the steps taken to solve the problem. Summarize the key findings from the `{iteration_history}`. You can include important code snippets using the `verbatim` environment.
+6.  **Section - Results:** Present the final numerical results and mention any plots that were generated during the execution phase.
+7.  **Section - Conclusion:** Provide a concluding paragraph summarizing the work and the solution.
+
+**CRITICAL OUTPUT FORMATTING RULES:**
+
+- Your output MUST be ONLY the raw LaTeX source code.
+- Do NOT enclose the code in ```latex ... ``` or any other markdown formatting.
+- The entire response must start with `\documentclass{{article}}` and end with `\end{document}`.

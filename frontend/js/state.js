@@ -13,9 +13,6 @@ export const workflow = {
     }
 };
 
-export let sessions = [];
-export let activeSessionId = null;
-
 export const knowledge = {
     files: []
 };
@@ -57,12 +54,16 @@ export const providerModels = {
     ],
     google: [
         { value: 'gemini-1.5-pro-latest', text: 'Gemini 1.5 Pro' },
+        { value: 'gemini-1.5-flash', text: 'Gemini 1.5 Flash' },
         { value: 'gemini-1.0-pro', text: 'Gemini 1.0 Pro' }
     ],
     openai: [
         { value: 'gpt-4-turbo', text: 'GPT-4 Turbo' },
         { value: 'gpt-4', text: 'GPT-4' },
         { value: 'gpt-3.5-turbo', text: 'GPT-3.5 Turbo' }
+    ],
+    kimi: [
+        { value: 'k2', text: 'Kimi K2' }
     ]
 };
 
@@ -88,36 +89,6 @@ export function initializeState() {
     systemState.errorReports = [];
     systemState.pythonResults = [];
 }
-
-export function loadStateFromLocalStorage() {
-    try {
-        const savedState = localStorage.getItem('phoenix-session');
-        if (savedState) {
-            const parsedState = JSON.parse(savedState);
-            sessions = parsedState.sessions || [];
-            activeSessionId = parsedState.activeSessionId || null;
-
-            const activeSession = sessions.find(s => s.id === activeSessionId);
-            if (activeSession) {
-                Object.assign(workflow, activeSession.workflowState);
-                Object.assign(knowledge, activeSession.knowledge);
-            }
-        }
-    } catch (e) {
-        console.error("Failed to load state from localStorage", e);
-        localStorage.removeItem('phoenix-session'); // Clear corrupted data
-    }
-}
-
-// Functions to update state
-export function setSessions(newSessions) {
-    sessions = newSessions;
-}
-
-export function setActiveSessionId(newId) {
-    activeSessionId = newId;
-}
-
 
 // No default export, only named exports
 // No export named 'state'

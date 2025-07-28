@@ -1,16 +1,26 @@
 import * as state from './state.js';
 import * as ui from './ui.js';
 import * as api from './api.js';
-import * as parameters from './parameters.js';
-import * as verification from './verification.js';
+// import * as parameters from './parameters.js'; // No longer needed
 
 export function initializeEventListeners() {
     document.getElementById('solve-button').addEventListener('click', startWorkflow);
     document.getElementById('results-container').addEventListener('click', handleResultActions);
-    document.getElementById('history-list').addEventListener('click', switchSession);
-    document.getElementById('add-parameter-btn').addEventListener('click', () => {
-        parameters.addParameterRow();
-    });
+    
+    const tabList = document.getElementById('tab-list');
+    if (tabList) {
+        tabList.addEventListener('click', (event) => {
+            if (event.target.matches('.tab-button')) {
+                ui.activateTab(event.target);
+            }
+        });
+    }
+
+    const historyList = document.getElementById('history-list');
+    if(historyList) {
+        historyList.addEventListener('dblclick', handleHistoryDoubleClick);
+    }
+
     document.getElementById('knowledge-upload').addEventListener('change', handleKnowledgeUpload);
 
     // Advanced Settings Handlers
@@ -28,7 +38,58 @@ export function initializeEventListeners() {
         state.systemState.verificationState.requiredPasses = parseInt(e.target.value, 10);
     });
     document.getElementById('test-ai-btn').addEventListener('click', api.testAIConnection);
-    document.getElementById('test-connection-btn').addEventListener('click', api.testBackendConnection);
+    document.getElementById('generate-report-btn').addEventListener('click', generateLatexReport);
+}
+
+async function generateLatexReport() {
+    ui.showNotification('Generating LaTeX report...', 'info');
+    setLoading(true);
+
+    try {
+        const problem = document.getElementById('problem-input').value;
+        const finalStatus = "Completed"; // Or determine this dynamically
+        
+        // Convert history object to the list format the backend expects
+        const iterationHistory = Object.entries(state.workflow.history).map(([step, data], index) => {
+            // A simplified mapping, this can be made more detailed
+            return {
+                iteration_number: index + 1,
+                solution_attempt: step === 'step-model' ? data.computational_result : null,
+                theoretical_report: data.ai_review,
+                python_code: step === 'step-generate-script' ? data.computational_result : null,
+                python_output: step === 'step-execute' ? data.computational_result.output : null,
+                image_text: step === 'step-execute' && data.computational_result.image ? "Plot generated" : null
+            };
+        });
+
+        const requestBody = {
+            problem: problem,
+            final_status: finalStatus,
+            iteration_history: iterationHistory,
+            provider: state.systemState.aiConfig.provider,
+            model: state.systemState.aiConfig.model
+        };
+
+        const reportBlob = await api.generateLatexReport(requestBody);
+        
+        // Trigger download for the zip file
+        const url = URL.createObjectURL(reportBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'report.zip';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        ui.showNotification('Report ZIP generated and download started.', 'success');
+
+    } catch (error) {
+        const errorMessage = error.isAppError ? error.errorData : `Error generating report: ${error.message}`;
+        ui.showNotification(errorMessage, 'error');
+    } finally {
+        setLoading(false);
+    }
 }
 
 function setLoading(isLoading) {
@@ -46,13 +107,15 @@ async function startWorkflow() {
     }
 
     setLoading(true);
-    createNewSession(problem);
-    ui.renderHistory();
+    // createNewSession(problem);
+    // ui.renderHistory();
 
     ui.showNotification('Starting workflow...', 'info');
-    document.getElementById('results-container').innerHTML = '';
+    //- document.getElementById('results-container').innerHTML = '';
+    document.getElementById('tab-list').innerHTML = '';
+    document.getElementById('tab-content-container').innerHTML = '';
 
-    const params = parameters.getParameters();
+    const params = {}; // Parameters are no longer manually entered
     const provider = state.systemState.aiConfig.provider;
     const model = state.systemState.aiConfig.model;
     const knowledgeBase = getKnowledgeBaseContent();
@@ -129,7 +192,7 @@ async function resubmitStep(step, revisedContent) {
 
     const provider = state.systemState.aiConfig.provider;
     const model = state.systemState.aiConfig.model;
-    const params = parameters.getParameters();
+    const params = {}; // No parameters
     const knowledgeBase = getKnowledgeBaseContent();
     const history = state.workflow.history;
 
@@ -168,18 +231,12 @@ async function proceedToNextStep(step) {
         let result;
         if (step === 'step-generate-script') {
             const modelingResult = history['step-model'].computational_result;
-            const params = parameters.getParameters();
+            const params = {}; // No parameters
             result = await api.stepGenerateScript(provider, model, modelingResult, params, knowledgeBase);
         } else if (step === 'step-execute') {
             const script = history['step-generate-script'].computational_result;
-            const params = parameters.getParameters();
-            const csvUpload = document.getElementById('csv-upload');
-            const file = csvUpload.files[0];
-            let filePath = null;
-            if (file) {
-                const uploadResult = await api.uploadData(file);
-                filePath = uploadResult.filepath;
-            }
+            const params = {}; // No parameters
+            let filePath = null; // CSV upload was removed
             result = await api.stepExecute(script, params, filePath);
         } else if (step === 'step-synthesize') {
             result = await api.stepSynthesize(provider, model, history, knowledgeBase);
@@ -187,7 +244,7 @@ async function proceedToNextStep(step) {
 
         state.workflow.history[step] = result;
         ui.displayStepResult(step, result);
-        updateActiveSession();
+        // updateActiveSession();
 
     } catch (error) {
         const errorMessage = error.isAppError ? error.errorData : `Error in ${step}: ${error.message}`;
@@ -195,68 +252,14 @@ async function proceedToNextStep(step) {
     }
 }
 
-function saveStateToLocalStorage() {
-    try {
-        const stateToSave = {
-            sessions: state.sessions,
-            activeSessionId: state.activeSessionId
-        };
-        localStorage.setItem('phoenix-session', JSON.stringify(stateToSave));
-    } catch (e) {
-        console.error("Failed to save state to localStorage", e);
-        ui.showNotification("Could not save session. Your browser might be out of space.", "error");
-    }
-}
-
-function createNewSession(problem) {
-    const sessionId = Date.now().toString();
-    const sessionName = problem.substring(0, 20) + '...';
-    const newSession = {
-        id: sessionId,
-        name: sessionName,
-        workflowState: { ...state.workflow },
-        knowledge: { ...state.knowledge }
-    };
-    state.setSessions([...state.sessions, newSession]);
-    state.setActiveSessionId(sessionId);
-    
-    state.workflow.history = {};
-    state.workflow.currentStep = 'step-model';
-    state.knowledge.files = [];
-    saveStateToLocalStorage();
-}
-
-function updateActiveSession() {
-    const activeSession = state.sessions.find(s => s.id === state.activeSessionId);
-    if (activeSession) {
-        activeSession.workflowState = { ...state.workflow };
-        activeSession.knowledge = { ...state.knowledge };
-        saveStateToLocalStorage();
-    }
-}
-
-function switchSession(event) {
-    if (event.target.classList.contains('history-item')) {
-        const sessionId = event.target.dataset.sessionId;
-        if (sessionId !== state.activeSessionId) {
-            updateActiveSession(); 
-            const selectedSession = state.sessions.find(s => s.id === sessionId);
-            if (selectedSession) {
-                state.setActiveSessionId(sessionId);
-                state.workflow = { ...selectedSession.workflowState };
-                state.knowledge = { ...selectedSession.knowledge };
-                ui.renderHistory();
-                ui.renderKnowledgeFiles();
-                redisplayWorkflow();
-                saveStateToLocalStorage();
-            }
-        }
-    }
-}
-
 export function redisplayWorkflow() {
-    const resultsContainer = document.getElementById('results-container');
-    resultsContainer.innerHTML = '';
+    // const resultsContainer = document.getElementById('results-container');
+    // resultsContainer.innerHTML = '';
+    const tabList = document.getElementById('tab-list');
+    const tabContentContainer = document.getElementById('tab-content-container');
+    if(tabList) tabList.innerHTML = '';
+    if(tabContentContainer) tabContentContainer.innerHTML = '';
+
     const history = state.workflow.history;
     for (const step in history) {
         ui.displayStepResult(step, history[step]);

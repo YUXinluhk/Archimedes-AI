@@ -84,7 +84,7 @@ export async function executePythonCode(code) {
 }
 
 export async function generateLatexReport(requestBody) {
-    const url = `${state.BACKEND_URL}/api/generate-latex-report`;
+    const url = `${BASE_URL}/api/generate-latex-report`;
     try {
         const response = await fetch(url, {
             method: 'POST',
@@ -93,9 +93,10 @@ export async function generateLatexReport(requestBody) {
         });
         if (!response.ok) {
             const errorText = await response.text();
-            throw new Error(errorText || `API请求失败: ${response.status}`);
+            throw new Error(errorText || `API request failed: ${response.status}`);
         }
-        return await response.text();
+        // Expect a blob (zip file) as the response
+        return await response.blob();
     } catch (error) {
         console.error("LaTeX report generation failed:", error);
         throw error;

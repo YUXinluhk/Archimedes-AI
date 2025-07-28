@@ -84,3 +84,5 @@ plt.legend()
 plt.grid(True)
 plt.show()
 ```
+
+**Final Instruction:** Your response must contain ONLY the Python code for the simulation, enclosed in a single ```python ... ``` block. Do not include any introductory text, explanations, or usage instructions before or after the code block.
