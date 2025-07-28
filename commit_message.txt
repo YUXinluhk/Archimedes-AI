@@ -1,0 +1,1 @@
+Chore: Remove MCP-related files and directories

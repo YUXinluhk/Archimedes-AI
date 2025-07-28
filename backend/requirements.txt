@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+requests
+numpy
+sympy
+scipy
+matplotlib
+google-generativeai
+pytest
+pytest-mock
+httpx
+python-multipart
+sentence-transformers
