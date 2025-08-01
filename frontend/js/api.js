@@ -3,26 +3,82 @@ import * as ui from './ui.js';
 
 const BASE_URL = 'http://127.0.0.1:8000';
 
+// Performance optimization: Request caching and debouncing
+const requestCache = new Map();
+const pendingRequests = new Map();
+
+// Debounce utility for preventing rapid API calls
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
+}
+
 async function post(url, body) {
+    // Create cache key for GET-like requests
+    const cacheKey = `${url}:${JSON.stringify(body)}`;
+    
+    // Check if request is already pending to avoid duplicates
+    if (pendingRequests.has(cacheKey)) {
+        return pendingRequests.get(cacheKey);
+    }
+    
+    const requestPromise = performRequest(url, body);
+    pendingRequests.set(cacheKey, requestPromise);
+    
     try {
+        const result = await requestPromise;
+        // Cache successful responses for test connections
+        if (url.includes('test-ai-connection') && result.success) {
+            requestCache.set(cacheKey, { result, timestamp: Date.now() });
+        }
+        return result;
+    } finally {
+        pendingRequests.delete(cacheKey);
+    }
+}
+
+async function performRequest(url, body) {
+    try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
+        
         const response = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
+            headers: { 
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-cache'
+            },
+            body: JSON.stringify(body),
+            signal: controller.signal
         });
+        
+        clearTimeout(timeoutId);
+        
         if (!response.ok) {
             try {
                 const errorData = await response.json();
-                const error = new Error(errorData.message || 'API request failed');
+                const error = new Error(errorData.message || errorData.detail || 'API request failed');
                 error.isAppError = true;
                 error.errorData = errorData;
+                error.status = response.status;
                 throw error;
             } catch (e) {
+                if (e.isAppError) throw e;
                 throw new Error(`API request failed with status ${response.status}`);
             }
         }
         return await response.json();
     } catch (error) {
+        if (error.name === 'AbortError') {
+            throw new Error('Request timeout - please try again');
+        }
         console.error(`API call to ${url} failed:`, error);
         throw error;
     }
